@@ -23,6 +23,10 @@ class ProblemBase(BaseModel):
     memory_limit_mb: Optional[int] = Field(default=256, ge=16, le=4096)
     difficulty: Optional[str] = Field(None, max_length=100)
     language: str = Field(default="cpp", max_length=50)
+    sample_input: Optional[str] = Field(None, max_length=20000)
+    sample_output: Optional[str] = Field(None, max_length=20000)
+    brute_force_max_n: Optional[int] = Field(None, ge=2, le=2000)
+    stress_iterations: Optional[int] = Field(None, ge=1, le=2000)
 
 
 class ProblemCreate(ProblemBase):
@@ -45,6 +49,10 @@ class ProblemUpdate(BaseModel):
     memory_limit_mb: Optional[int] = Field(None, ge=16, le=4096)
     difficulty: Optional[str] = Field(None, max_length=100)
     language: Optional[str] = Field(None, max_length=50)
+    sample_input: Optional[str] = Field(None, max_length=20000)
+    sample_output: Optional[str] = Field(None, max_length=20000)
+    brute_force_max_n: Optional[int] = Field(None, ge=2, le=2000)
+    stress_iterations: Optional[int] = Field(None, ge=1, le=2000)
     status: Optional[str] = Field(None, max_length=50)
 
 
@@ -63,6 +71,10 @@ class ProblemResponse(BaseModel):
     memory_limit_mb: Optional[int] = None
     difficulty: Optional[str] = None
     language: str
+    sample_input: Optional[str] = None
+    sample_output: Optional[str] = None
+    brute_force_max_n: Optional[int] = None
+    stress_iterations: Optional[int] = None
     status: str
     created_at: datetime
     updated_at: datetime

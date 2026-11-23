@@ -1,4 +1,5 @@
 @import './tokens.css';
+@import './app.css';
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -27,7 +28,88 @@ html, body {
 }
 
 h1, h2, h3 {
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+h1 { font-weight: 700; }
+
+/* ── Brand / logo ────────────────────────────────────────────────────── */
+.pp-logo {
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+  color: var(--text-primary);
+}
+
+.pp-mascot {
+  display: block;
+  filter: drop-shadow(0 4px 10px rgba(79, 47, 230, 0.22));
+}
+
+[data-theme="dark"] .pp-mascot {
+  filter: drop-shadow(0 4px 14px rgba(139, 120, 255, 0.35));
+}
+
+.pp-logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.pp-logo-word {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pp-logo-poly { color: var(--brand-ink); }
+
+.pp-logo-pilot {
+  background: linear-gradient(135deg, #4f2fe6 0%, #7b4ff4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="dark"] .pp-logo-pilot {
+  background-image: linear-gradient(135deg, #9d8bff 0%, #c2a9ff 100%);
+}
+
+.pp-logo-tagline {
+  margin-top: 5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pp-logo-inverse .pp-logo-poly { color: #ffffff; }
+.pp-logo-inverse .pp-logo-pilot,
+[data-theme="dark"] .pp-logo-inverse .pp-logo-pilot {
+  background-image: linear-gradient(135deg, #d9ceff 0%, #ffffff 100%);
+}
+.pp-logo-inverse .pp-logo-tagline { color: rgba(255, 255, 255, 0.7); }
+.pp-logo-inverse .pp-mascot { filter: drop-shadow(0 6px 16px rgba(10, 4, 50, 0.45)); }
+
+@keyframes pp-float {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-10px) rotate(1.5deg); }
+}
+
+.pp-float { animation: pp-float 6s ease-in-out infinite; }
+
+/* Decorative dot grid used on brand surfaces */
+.pp-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-size: 18px 18px;
+  -webkit-mask-image: radial-gradient(ellipse at 80% 30%, #000 10%, transparent 70%);
+  mask-image: radial-gradient(ellipse at 80% 30%, #000 10%, transparent 70%);
 }
 
 ::selection {
@@ -180,7 +262,13 @@ code {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.card-hover:hover {
+  border-color: var(--brand-border);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
 /* ── Forms ───────────────────────────────────────────────────────────── */
@@ -250,7 +338,28 @@ code {
 }
 
 .nav-item[data-active="true"] {
-  box-shadow: inset 3px 0 0 var(--brand-primary);
+  background: var(--brand-gradient-soft) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 14%, transparent);
+}
+
+.nav-item[data-active="true"]::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-gradient);
+}
+
+.nav-section {
+  padding: 14px 12px 6px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 /* ── Tables ─────────────────────────────────────────────────────────── */

@@ -19,6 +19,12 @@ export function apiProblemToFrontend(p: ApiProblem): Problem {
     timeLimitMs: p.time_limit_seconds != null ? Math.round(p.time_limit_seconds * 1000) : 2000,
     memoryLimitMb: p.memory_limit_mb ?? 256,
     preferredLanguage: p.language ?? 'cpp',
+    inputFormat: p.input_format ?? undefined,
+    outputFormat: p.output_format ?? undefined,
+    sampleInput: p.sample_input ?? undefined,
+    sampleOutput: p.sample_output ?? undefined,
+    bruteForceMaxN: p.brute_force_max_n ?? undefined,
+    stressIterations: p.stress_iterations ?? undefined,
     status: (p.status ?? 'draft') as ProblemStatus,
     createdAt: p.created_at,
     updatedAt: p.updated_at,
@@ -41,6 +47,12 @@ export function frontendToApiCreate(
     | 'timeLimitMs'
     | 'memoryLimitMb'
     | 'preferredLanguage'
+    | 'inputFormat'
+    | 'outputFormat'
+    | 'sampleInput'
+    | 'sampleOutput'
+    | 'bruteForceMaxN'
+    | 'stressIterations'
   >
 ): ApiProblemCreate {
   return {
@@ -52,6 +64,12 @@ export function frontendToApiCreate(
     memory_limit_mb: data.memoryLimitMb || undefined,
     difficulty: data.difficulty || undefined,
     language: data.preferredLanguage || 'cpp',
+    input_format: data.inputFormat?.trim() || undefined,
+    output_format: data.outputFormat?.trim() || undefined,
+    sample_input: data.sampleInput?.trim() ? data.sampleInput : undefined,
+    sample_output: data.sampleOutput?.trim() ? data.sampleOutput : undefined,
+    brute_force_max_n: data.bruteForceMaxN || undefined,
+    stress_iterations: data.stressIterations || undefined,
   };
 }
 

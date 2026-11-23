@@ -5,7 +5,7 @@ import { Notice, StatusBadge } from '../components/verification/shared';
 
 const fmt = (s?: string | null) => (s ? new Date(s).toLocaleString() : '—');
 
-export const PolygonSettingsPage: React.FC = () => {
+export const PolygonSettingsPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [status, setStatus] = useState<PolygonStatus | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [apiSecret, setApiSecret] = useState('');
@@ -40,13 +40,13 @@ export const PolygonSettingsPage: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div>
+    <div style={{ maxWidth: embedded ? undefined : '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {!embedded && <div>
         <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>Codeforces Polygon Integration</h1>
         <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
           Official Polygon API credentials (API key + secret). All requests are signed with SHA-512 on the backend; the secret never reaches the browser.
         </p>
-      </div>
+      </div>}
 
       <div className="card" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

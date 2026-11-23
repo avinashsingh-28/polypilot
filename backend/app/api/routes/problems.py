@@ -76,6 +76,10 @@ def create_problem(
         memory_limit_mb=payload.memory_limit_mb,
         difficulty=payload.difficulty,
         language=payload.language,
+        sample_input=payload.sample_input or None,
+        sample_output=payload.sample_output or None,
+        brute_force_max_n=payload.brute_force_max_n,
+        stress_iterations=payload.stress_iterations,
         status="draft"
     )
 

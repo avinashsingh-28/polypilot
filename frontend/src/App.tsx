@@ -1,22 +1,20 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { AppLayout } from './components/layout/AppLayout';
-import { NavView } from './components/layout/Sidebar';
-import { DashboardPage } from './pages/DashboardPage';
-const NewProblemPage = lazy(() => import('./pages/NewProblemPage').then((m) => ({ default: m.NewProblemPage })));
+import { AppLayout, NavView } from './components/layout/AppLayout';
 import { MyProblemsPage } from './pages/MyProblemsPage';
+const NewProblemPage = lazy(() => import('./pages/NewProblemPage').then((m) => ({ default: m.NewProblemPage })));
 const ProblemWorkspacePage = lazy(() => import('./pages/ProblemWorkspacePage').then((m) => ({ default: m.ProblemWorkspacePage })));
-const VerificationHistoryPage = lazy(() => import('./pages/VerificationHistoryPage').then((m) => ({ default: m.VerificationHistoryPage })));
-const AIProvidersPage = lazy(() => import('./pages/AIProvidersPage').then((m) => ({ default: m.AIProvidersPage })));
-const PolygonSettingsPage = lazy(() => import('./pages/PolygonSettingsPage').then((m) => ({ default: m.PolygonSettingsPage })));
-const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const SettingsHubPage = lazy(() => import('./pages/SettingsHubPage').then((m) => ({ default: m.SettingsHubPage })));
 import { Problem } from './types/problem';
 import { useProblems } from './hooks/useProblems';
+import { Mascot } from './components/common/Logo';
 
 export const App: React.FC = () => {
-  const [currentView, setCurrentView] = useState<NavView>('dashboard');
+  // null until the user navigates: land on "My problems" when there are some, otherwise on "Create".
+  const [chosenView, setCurrentView] = useState<NavView | null>(null);
   const [activeProblemId, setActiveProblemId] = useState<string | null>(null);
 
   const { problems, loading, error, createProblem, refreshProblems, loadProblemArtifacts } = useProblems();
+  const currentView: NavView = chosenView ?? (problems.length > 0 ? 'problems' : 'create');
 
   const activeProblem = problems.find(p => p.id === activeProblemId) || problems[0] || null;
 
@@ -42,98 +40,50 @@ export const App: React.FC = () => {
   const renderCurrentView = () => {
     if (loading && problems.length === 0) {
       return (
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-          gap: '1rem',
-          color: 'var(--text-secondary)'
-        }}>
-          <div className="spinner" style={{
-            width: 40, height: 40,
-            border: '3px solid var(--border-subtle)',
-            borderTopColor: 'var(--accent-primary)',
-            borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite'
-          }} />
-          <span>Connecting to backend…</span>
+        <div className="boot">
+          <Mascot size={96} className="pp-float" />
+          <div className="boot-bar"><span /></div>
+          <span>Connecting to PolyPilot…</span>
           {error && (
-            <p style={{ color: 'var(--status-failed)', fontSize: '0.875rem', maxWidth: 400, textAlign: 'center' }}>
+            <p className="boot-error">
               {error}{' '}
-              <button
-                onClick={refreshProblems}
-                style={{ color: 'var(--accent-primary)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                Retry
-              </button>
+              <button className="auth-link" onClick={refreshProblems}>Retry</button>
             </p>
           )}
         </div>
       );
     }
 
+    const problemsPage = (
+      <MyProblemsPage
+        problems={problems}
+        onOpenProblem={handleOpenProblem}
+        onNavigateNewProblem={() => setCurrentView('create')}
+      />
+    );
+
     switch (currentView) {
-      case 'dashboard':
-        return (
-          <DashboardPage
-            problems={problems}
-            onNavigateNewProblem={() => setCurrentView('new-problem')}
-            onOpenProblem={handleOpenProblem}
-          />
-        );
-      case 'new-problem':
+      case 'create':
         return (
           <NewProblemPage
             onCreateDraft={handleCreateDraft}
-            onNavigateProblems={() => setCurrentView('my-problems')}
+            onNavigateProblems={() => setCurrentView('problems')}
             onNavigateWorkspace={(id) => handleOpenProblem(id)}
-          />
-        );
-      case 'my-problems':
-        return (
-          <MyProblemsPage
-            problems={problems}
-            onOpenProblem={handleOpenProblem}
-            onNavigateNewProblem={() => setCurrentView('new-problem')}
           />
         );
       case 'workspace':
         return activeProblem ? (
           <ProblemWorkspacePage
             problem={activeProblem}
-            onBack={() => setCurrentView('my-problems')}
+            onBack={() => setCurrentView('problems')}
             onRefreshProblem={loadProblemArtifacts}
           />
-        ) : (
-          <MyProblemsPage
-            problems={problems}
-            onOpenProblem={handleOpenProblem}
-            onNavigateNewProblem={() => setCurrentView('new-problem')}
-          />
-        );
-      case 'history':
-        return (
-          <VerificationHistoryPage
-            problems={problems}
-            onOpenProblem={handleOpenProblem}
-          />
-        );
-      case 'ai-providers':
-        return <AIProvidersPage />;
-      case 'polygon':
-        return <PolygonSettingsPage />;
+        ) : problemsPage;
       case 'settings':
-        return <SettingsPage />;
+        return <SettingsHubPage />;
+      case 'problems':
       default:
-        return (
-          <DashboardPage
-            problems={problems}
-            onNavigateNewProblem={() => setCurrentView('new-problem')}
-            onOpenProblem={handleOpenProblem}
-          />
-        );
+        return problemsPage;
     }
   };
 
@@ -141,10 +91,9 @@ export const App: React.FC = () => {
     <AppLayout
       currentView={currentView}
       onNavigate={setCurrentView}
-      activeProblemTitle={activeProblem?.title}
       problemCount={problems.length}
     >
-      <Suspense fallback={<div role="status" style={{ padding: 24, color: 'var(--text-secondary)' }}>Loading…</div>}>
+      <Suspense fallback={<div role="status" className="muted" style={{ padding: 24 }}>Loading…</div>}>
         {renderCurrentView()}
       </Suspense>
     </AppLayout>

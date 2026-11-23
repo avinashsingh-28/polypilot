@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, LogIn, Mail, ShieldCheck, Sparkles, UploadCloud, UserPlus } from 'lucide-react';
 import { apiClient, BASE_URL } from '../api/client';
-import { Logo } from '../components/common/Logo';
+import { Logo, Mascot } from '../components/common/Logo';
 import type { AuthUser } from './AuthContext';
 import './auth.css';
 
@@ -103,8 +103,15 @@ export const LoginPage: React.FC<Props> = ({ expired, resetToken, authError, onS
   return (
     <main className="auth-shell">
       <section className="auth-brand" aria-hidden="true">
+        <div className="pp-dots" />
+        <div className="auth-orb auth-orb-a" />
+        <div className="auth-orb auth-orb-b" />
         <div className="auth-brand-inner">
-          <div className="auth-brand-logo"><Logo size={30} /></div>
+          <Logo size={44} inverse tagline />
+          <div className="auth-hero-mascot">
+            <div className="auth-hero-glow" />
+            <Mascot size={210} className="pp-float" />
+          </div>
           <h2>From problem idea to a verified Polygon package.</h2>
           <p>Draft with AI, prove it in a sandbox, publish through the official API.</p>
           <ul>
@@ -117,7 +124,7 @@ export const LoginPage: React.FC<Props> = ({ expired, resetToken, authError, onS
 
       <section className="auth-panel">
         <form onSubmit={submit} className="auth-card fade-up" aria-labelledby="auth-title" key={mode}>
-          <div className="auth-mobile-logo"><Logo size={26} /></div>
+          <div className="auth-mobile-logo"><Logo size={40} tagline /></div>
           {(mode === 'forgot' || mode === 'reset') && (
             <button type="button" className="auth-back" onClick={() => go('login')}><ArrowLeft size={14} /> Back to sign in</button>
           )}

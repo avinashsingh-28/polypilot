@@ -105,3 +105,27 @@ def test_missing_problem_404(client: TestClient):
     random_id = str(uuid.uuid4())
     get_res = client.get(f"/api/v1/problems/{random_id}")
     assert get_res.status_code == 404
+
+
+def test_create_problem_keeps_formats_samples_and_options(client: TestClient):
+    payload = {
+        "title": "Sum Of Array",
+        "idea": "Print the sum of n integers.",
+        "input_format": "n, then n integers",
+        "output_format": "One integer",
+        "sample_input": "3\n1 2 3",
+        "sample_output": "6",
+        "brute_force_max_n": 40,
+        "stress_iterations": 250,
+    }
+    res = client.post("/api/v1/problems", json=payload)
+    assert res.status_code == 201
+    data = client.get(f"/api/v1/problems/{res.json()['id']}").json()
+    for key, value in payload.items():
+        assert data[key] == value, key
+
+
+def test_create_problem_rejects_out_of_range_options(client: TestClient):
+    for field, value in (("brute_force_max_n", 1), ("brute_force_max_n", 5000), ("stress_iterations", 0)):
+        res = client.post("/api/v1/problems", json={"title": "Bad", field: value})
+        assert res.status_code == 422, (field, value)

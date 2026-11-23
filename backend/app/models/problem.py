@@ -29,6 +29,13 @@ class Problem(Base):
     memory_limit_mb: Mapped[Optional[int]] = mapped_column(Integer, default=256, nullable=True)
     difficulty: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     language: Mapped[str] = mapped_column(String(50), default="cpp", nullable=False)
+    # Author-supplied sample, used verbatim as the first sample by the specification step.
+    sample_input: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    sample_output: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Largest n the brute-force solution (and "small" generated tests) must handle.
+    brute_force_max_n: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Default iteration count for differential / stress runs of this problem.
+    stress_iterations: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="draft", nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(

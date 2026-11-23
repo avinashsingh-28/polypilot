@@ -124,6 +124,15 @@ export interface Problem {
   timeLimitMs: number;
   memoryLimitMb: number;
   preferredLanguage: string;
+  inputFormat?: string;
+  outputFormat?: string;
+  /** Author-supplied sample, used verbatim as the first sample. */
+  sampleInput?: string;
+  sampleOutput?: string;
+  /** Largest n the brute-force solution and "small" tests must handle. */
+  bruteForceMaxN?: number;
+  /** Default iterations for differential / stress runs. */
+  stressIterations?: number;
   status: ProblemStatus;
   createdAt: string;
   updatedAt: string;

@@ -34,6 +34,10 @@ export interface ApiProblem {
   memory_limit_mb: number | null;
   difficulty: string | null;
   language: string;
+  sample_input?: string | null;
+  sample_output?: string | null;
+  brute_force_max_n?: number | null;
+  stress_iterations?: number | null;
   status: string;
   created_at: string;
   updated_at: string;
@@ -57,6 +61,10 @@ export interface ApiProblemCreate {
   memory_limit_mb?: number;
   difficulty?: string;
   language?: string;
+  sample_input?: string;
+  sample_output?: string;
+  brute_force_max_n?: number;
+  stress_iterations?: number;
   slug?: string;
 }
 
@@ -71,6 +79,10 @@ export interface ApiProblemUpdate {
   memory_limit_mb?: number;
   difficulty?: string;
   language?: string;
+  sample_input?: string;
+  sample_output?: string;
+  brute_force_max_n?: number;
+  stress_iterations?: number;
   status?: string;
 }
 

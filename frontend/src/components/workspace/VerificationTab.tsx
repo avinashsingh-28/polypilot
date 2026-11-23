@@ -67,10 +67,10 @@ export const VerificationTab: React.FC<VerificationTabProps> = ({ problem }) => 
         </Notice>
       )}
       {error && <Notice kind="error">{error}</Notice>}
-      {view === 'dashboard' && <Dashboard pid={pid} summary={summary} sandbox={sandbox} onStarted={refresh} />}
+      {view === 'dashboard' && <Dashboard pid={pid} summary={summary} sandbox={sandbox} onStarted={refresh} iterations={problem.stressIterations || 100} />}
       {view === 'solutions' && <SolutionTesting pid={pid} artifacts={codeArtifacts} summary={summary} />}
-      {view === 'differential' && <Comparison pid={pid} mode="differential" artifacts={codeArtifacts} summary={summary} onFound={() => setView('counterexamples')} />}
-      {view === 'stress' && <Comparison pid={pid} mode="stress" artifacts={codeArtifacts} summary={summary} onFound={() => setView('counterexamples')} />}
+      {view === 'differential' && <Comparison pid={pid} mode="differential" artifacts={codeArtifacts} summary={summary} onFound={() => setView('counterexamples')} defaultIterations={problem.stressIterations} />}
+      {view === 'stress' && <Comparison pid={pid} mode="stress" artifacts={codeArtifacts} summary={summary} onFound={() => setView('counterexamples')} defaultIterations={problem.stressIterations} />}
       {view === 'counterexamples' && <Counterexamples pid={pid} aiConfigured={!!summary?.ai_configured} artifacts={codeArtifacts} />}
     </div>
   );
@@ -84,7 +84,7 @@ const STAGES: { type: RunType; label: string }[] = [
   { type: 'candidate', label: 'Candidate / WA-TLE tests' },
 ];
 
-const Dashboard: React.FC<{ pid: string; summary: ApiVerificationSummary | null; sandbox: ApiSandboxStatus | null; onStarted: () => void }> = ({ pid, summary, sandbox, onStarted }) => {
+const Dashboard: React.FC<{ pid: string; summary: ApiVerificationSummary | null; sandbox: ApiSandboxStatus | null; onStarted: () => void; iterations: number }> = ({ pid, summary, sandbox, onStarted, iterations }) => {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (!summary) return <div className="card" style={{ padding: 30, textAlign: 'center', color: 'var(--text-muted)' }}>Loading verification status…</div>;
@@ -151,7 +151,7 @@ const Dashboard: React.FC<{ pid: string; summary: ApiVerificationSummary | null;
           <button className="btn btn-secondary" style={{ fontSize: 12 }} disabled={busy}
             onClick={() => start('generate', { count: 10, seed: 1, gen_type: 'small' })}>3. Generate 10 tests</button>
           <button className="btn btn-secondary" style={{ fontSize: 12 }} disabled={busy} onClick={() => start('reference')}>4. Run reference on all tests</button>
-          <button className="btn btn-secondary" style={{ fontSize: 12 }} disabled={busy} onClick={() => start('differential', { iterations: 100 })}>5. Differential (100 iterations)</button>
+          <button className="btn btn-secondary" style={{ fontSize: 12 }} disabled={busy} onClick={() => start('differential', { iterations })}>5. Differential ({iterations} iterations)</button>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
           Test cases: {summary.test_case_counts.total ?? 0} total • {summary.test_case_counts.valid ?? 0} valid • {summary.test_case_counts.invalid ?? 0} invalid • {summary.test_case_counts.unchecked ?? 0} unchecked
@@ -272,11 +272,11 @@ const SolutionTesting: React.FC<{ pid: string; artifacts: ApiArtifact[]; summary
 };
 
 // ─── Differential / stress ───────────────────────────────────────────────────
-const Comparison: React.FC<{ pid: string; mode: 'differential' | 'stress'; artifacts: ApiArtifact[]; summary: ApiVerificationSummary | null; onFound: () => void }> = ({ pid, mode, artifacts, summary, onFound }) => {
+const Comparison: React.FC<{ pid: string; mode: 'differential' | 'stress'; artifacts: ApiArtifact[]; summary: ApiVerificationSummary | null; onFound: () => void; defaultIterations?: number }> = ({ pid, mode, artifacts, summary, onFound, defaultIterations }) => {
   const byType = (t: string) => artifacts.find((a) => a.artifact_type === t);
   const [ref, setRef] = useState<SourceSpec>(() => byType('reference_solution') ? { artifact_id: byType('reference_solution')!.id } : {});
   const [cand, setCand] = useState<SourceSpec>(() => mode === 'differential' && byType('brute_force') ? { artifact_id: byType('brute_force')!.id } : {});
-  const [cfg, setCfg] = useState({ iterations: 100, seed: 1, time_limit_sec: '', max_seconds: 300, gen_type: 'small', stop_on_first: true, minimize: true });
+  const [cfg, setCfg] = useState({ iterations: defaultIterations || 100, seed: 1, time_limit_sec: '', max_seconds: 300, gen_type: 'small', stop_on_first: true, minimize: true });
   const s = useStarter(pid, summary?.latest_by_type[mode]);
   const hasBrute = !!byType('brute_force')?.content.trim();
 

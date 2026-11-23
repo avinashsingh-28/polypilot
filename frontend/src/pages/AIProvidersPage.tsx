@@ -6,7 +6,7 @@ import './ai-providers.css';
 
 /** Users add their own API keys for any supported provider. Keys go to the server once, are stored
  *  encrypted, and are never sent back to the browser (only the last 4 characters are shown). */
-export const AIProvidersPage: React.FC = () => {
+export const AIProvidersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [data, setData] = useState<ProvidersOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -21,12 +21,12 @@ export const AIProvidersPage: React.FC = () => {
 
   const active = data?.active;
   return (
-    <div className="aip">
-      <header>
+    <div className={`aip ${embedded ? 'aip-embedded' : ''}`}>
+      {!embedded && <header>
         <h1>AI Providers</h1>
         <p>Bring your own API key for any provider below. Keys are encrypted on the server and never shown again —
           only the last 4 characters are displayed. Generation and repair run on the provider you select.</p>
-      </header>
+      </header>}
 
       {error && <Notice kind="error">{error}</Notice>}
       {!data && !error && <div role="status" className="aip-muted">Loading…</div>}

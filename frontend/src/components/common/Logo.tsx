@@ -1,69 +1,51 @@
 import React from 'react';
+import mascot from '../../assets/polypilot-mascot.png';
 
 interface LogoProps {
+  /** Height of the mascot mark in px; the wordmark scales with it. */
   size?: number;
   showText?: boolean;
+  /** Show the "Automate · Generate · Upload" tagline under the wordmark. */
+  tagline?: boolean;
+  /** Render the wordmark in white (for use on the brand gradient). */
+  inverse?: boolean;
   className?: string;
 }
 
-export const Logo: React.FC<LogoProps> = ({ size = 26, showText = true, className = '' }) => {
-  return (
-    <div 
-      className={`polypilot-logo ${className}`}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '9px',
-        fontWeight: 700,
-        letterSpacing: '-0.02em',
-        userSelect: 'none',
-        color: 'var(--text-primary)'
-      }}
-    >
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 32 32"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        style={{ flexShrink: 0 }}
-      >
-        {/* Background polygon shield */}
-        <polygon
-          points="16,2 30,9 30,23 16,30 2,23 2,9"
-          fill="url(#polyGradient)"
-          stroke="var(--brand-primary)"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        {/* Internal geometric pilot facet lines */}
-        <path
-          d="M16 2 L16 30 M2 9 L30 23 M2 23 L30 9"
-          stroke="rgba(255, 255, 255, 0.25)"
-          strokeWidth="1"
-          strokeDasharray="2 2"
-        />
-        {/* Navigational pilot core compass / chevron */}
-        <path
-          d="M16 8 L23 21 L16 17 L9 21 Z"
-          fill="#FFFFFF"
-          stroke="var(--brand-primary-hover)"
-          strokeWidth="1.2"
-          strokeLinejoin="round"
-        />
-        <defs>
-          <linearGradient id="polyGradient" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#4F46E5" />
-            <stop offset="1" stopColor="#312E81" />
-          </linearGradient>
-        </defs>
-      </svg>
-      {showText && (
-        <span style={{ fontSize: size * 0.72, display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <span>Poly</span>
-          <span style={{ color: 'var(--brand-primary)' }}>Pilot</span>
+/** The PolyPilot mascot on its own, used for the icon, empty states and heroes. */
+export const Mascot: React.FC<{ size?: number; className?: string; style?: React.CSSProperties }> = ({ size = 32, className = '', style }) => (
+  <img
+    src={mascot}
+    width={size}
+    height={size}
+    alt=""
+    aria-hidden="true"
+    draggable={false}
+    className={`pp-mascot ${className}`}
+    style={{ width: size, height: size, objectFit: 'contain', flexShrink: 0, ...style }}
+  />
+);
+
+export const Logo: React.FC<LogoProps> = ({ size = 30, showText = true, tagline = false, inverse = false, className = '' }) => (
+  <div
+    className={`pp-logo ${inverse ? 'pp-logo-inverse' : ''} ${className}`}
+    style={{ gap: Math.round(size * 0.28) }}
+    aria-label="PolyPilot"
+    role="img"
+  >
+    <Mascot size={size} />
+    {showText && (
+      <span className="pp-logo-text">
+        <span className="pp-logo-word" style={{ fontSize: Math.round(size * 0.66) }}>
+          <span className="pp-logo-poly">Poly</span>
+          <span className="pp-logo-pilot">Pilot</span>
         </span>
-      )}
-    </div>
-  );
-};
+        {tagline && (
+          <span className="pp-logo-tagline" style={{ fontSize: Math.max(10, Math.round(size * 0.22)) }}>
+            Automate · Generate · Upload
+          </span>
+        )}
+      </span>
+    )}
+  </div>
+);

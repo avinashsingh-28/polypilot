@@ -5,6 +5,7 @@ either a dict (for specification) or a string (for all other steps).
 """
 from app.services.ai.base import AIProvider
 from app.services.ai.prompts import (
+    DEFAULT_BRUTE_FORCE_MAX_N,
     specification_prompt,
     statement_prompt,
     reference_solution_prompt,
@@ -13,6 +14,11 @@ from app.services.ai.prompts import (
     generator_prompt,
     editorial_prompt,
 )
+
+
+def _small_n(problem) -> int:
+    """The author's brute-force size limit, or the default."""
+    return getattr(problem, "brute_force_max_n", None) or DEFAULT_BRUTE_FORCE_MAX_N
 
 
 async def run_specification(ai: AIProvider, problem, spec: dict) -> dict:
@@ -27,6 +33,8 @@ async def run_specification(ai: AIProvider, problem, spec: dict) -> dict:
         difficulty=problem.difficulty or "Div. 2 C",
         time_limit_s=time_limit_s,
         memory_limit_mb=problem.memory_limit_mb or 256,
+        sample_input=getattr(problem, "sample_input", None) or "",
+        sample_output=getattr(problem, "sample_output", None) or "",
     )
     result = await ai.generate_json(prompt, temperature=0.2)
     return validate_specification(result)
@@ -77,7 +85,7 @@ async def run_reference_solution(ai: AIProvider, problem, spec: dict) -> str:
 
 async def run_brute_force(ai: AIProvider, problem, spec: dict) -> str:
     """Step 4: Generate a brute-force C++ solution for stress testing."""
-    prompt = brute_force_prompt(spec)
+    prompt = brute_force_prompt(spec, _small_n(problem))
     return await ai.generate_text(prompt, temperature=0.2)
 
 
@@ -89,7 +97,7 @@ async def run_validator(ai: AIProvider, problem, spec: dict) -> str:
 
 async def run_generator(ai: AIProvider, problem, spec: dict) -> str:
     """Step 6: Generate a testlib test generator."""
-    prompt = generator_prompt(spec)
+    prompt = generator_prompt(spec, _small_n(problem))
     return await ai.generate_text(prompt, temperature=0.2)
 
 

@@ -1,266 +1,169 @@
-import React, { useState } from 'react';
-import { 
-  Plus, 
-  Search, 
-  FolderGit2, 
-  Clock, 
-  Cpu, 
-  Globe2, 
-  ChevronRight, 
-  Trash2,
-  Filter
-} from 'lucide-react';
-import { Problem, ProblemDifficulty, ProblemStatus } from '../types/problem';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
+import { ArrowUpRight, Clock, Cpu, FolderKanban, Globe2, History, Loader2, Plus, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { Problem } from '../types/problem';
 import { Badge } from '../components/common/Badge';
+import { Mascot } from '../components/common/Logo';
+import { useWorker } from '../components/common/SystemStatus';
+import { useAuth } from '../auth/AuthContext';
+
+const VerificationHistoryPage = lazy(() => import('./VerificationHistoryPage').then((m) => ({ default: m.VerificationHistoryPage })));
 
 interface MyProblemsPageProps {
   problems: Problem[];
   onOpenProblem: (id: string) => void;
   onNavigateNewProblem: () => void;
-  onDeleteProblem?: (id: string) => void;
 }
 
-export const MyProblemsPage: React.FC<MyProblemsPageProps> = ({
-  problems,
-  onOpenProblem,
-  onNavigateNewProblem,
-  onDeleteProblem
-}) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
-  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+const STATUS_FILTERS: { id: string; label: string; match: (p: Problem) => boolean }[] = [
+  { id: 'all', label: 'All', match: () => true },
+  { id: 'draft', label: 'Drafts', match: (p) => p.status === 'draft' },
+  { id: 'progress', label: 'In progress', match: (p) => p.status === 'generating' || p.status === 'verifying' },
+  { id: 'ready', label: 'Generated', match: (p) => p.status === 'generated' },
+  { id: 'done', label: 'Verified', match: (p) => p.status === 'verified' || p.status === 'published' },
+  { id: 'failed', label: 'Failed', match: (p) => p.status === 'failed' },
+];
 
-  const filteredProblems = problems.filter((problem) => {
-    const matchesSearch = 
-      problem.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      problem.shortIdea.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      problem.slug.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      problem.intendedAlgorithm.toLowerCase().includes(searchQuery.toLowerCase());
+const DIFF_TONE: Record<string, string> = {
+  '800-1100': 'var(--success-text)',
+  '1100-1400': 'var(--info-text)',
+  '1400-1600': 'var(--brand-primary)',
+  '1700-2000': 'var(--warning-text)',
+};
+const toneFor = (d: string) => Object.entries(DIFF_TONE).find(([k]) => d.includes(k))?.[1] ?? 'var(--danger-text)';
 
-    const matchesDiff = selectedDifficulty === 'all' || problem.difficulty === selectedDifficulty;
-    const matchesStatus = selectedStatus === 'all' || problem.status === selectedStatus;
+function timeAgo(iso?: string): string {
+  if (!iso) return '—';
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+}
 
-    return matchesSearch && matchesDiff && matchesStatus;
-  });
+export const MyProblemsPage: React.FC<MyProblemsPageProps> = ({ problems, onOpenProblem, onNavigateNewProblem }) => {
+  const { user } = useAuth();
+  const worker = useWorker();
+  const [view, setView] = useState<'problems' | 'history'>('problems');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('all');
+
+  const sorted = useMemo(
+    () => [...problems].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')),
+    [problems],
+  );
+  const q = query.trim().toLowerCase();
+  const filter = STATUS_FILTERS.find((f) => f.id === status) ?? STATUS_FILTERS[0];
+  const visible = sorted.filter((p) => filter.match(p) && (!q ||
+    [p.title, p.shortIdea, p.slug, p.intendedAlgorithm].some((v) => v?.toLowerCase().includes(q))));
+
+  const generated = problems.filter((p) => ['generated', 'verified', 'published'].includes(p.status)).length;
+  const running = problems.filter((p) => p.status === 'generating' || p.status === 'verifying').length;
+  const name = user?.email.split('@')[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+    <div className="problems">
+      <section className="problems-head">
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
-            My Problems
-          </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-            Manage and inspect your problem packages, verification suites, and Polygon states.
-          </p>
+          <span className="eyebrow"><FolderKanban size={13} /> Workspace</span>
+          <h1>{name ? `Welcome back, ${name}` : 'My problems'}</h1>
+          <p>Every problem you've drafted — open one to verify it and publish to Polygon.</p>
         </div>
+        <button className="btn btn-primary btn-lg" onClick={onNavigateNewProblem}><Plus size={17} /> New problem</button>
+      </section>
 
-        <button
-          onClick={onNavigateNewProblem}
-          className="btn btn-primary"
-          style={{ padding: '8px 16px', fontWeight: 600 }}
-        >
-          <Plus size={16} />
-          <span>New Problem</span>
-        </button>
+      <div className="stat-row">
+        <Stat icon={<FolderKanban size={18} />} label="Problems" value={problems.length} tone="var(--brand-primary)" />
+        <Stat icon={<Sparkles size={18} />} label="AI-generated" value={generated} tone="var(--brand-accent)" />
+        <Stat icon={running ? <Loader2 size={18} className="spin" /> : <Cpu size={18} />} label="In progress" value={running} tone="var(--info-text)" />
+        <Stat icon={<ShieldCheck size={18} />} label="Verification queue" tone="var(--success-text)"
+          value={worker ? worker.queued + worker.busy : '—'}
+          hint={!worker ? 'Checking…' : worker.ok ? (worker.busy ? 'Worker busy' : 'Worker idle') : 'Worker offline'} />
       </div>
 
-      {/* Filter and Search Bar */}
-      <div
-        className="card"
-        style={{
-          padding: '12px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}
-      >
-        <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-          <Search size={15} style={{ position: 'absolute', left: '12px', top: '10px', color: 'var(--text-muted)' }} />
-          <input
-            type="text"
-            className="form-input"
-            style={{ paddingLeft: '34px', fontSize: '13px' }}
-            placeholder="Search by title, algorithm, idea, or slug..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      <div className="toolbar">
+        <div className="seg seg-lg" role="tablist" aria-label="View">
+          <button role="tab" aria-selected={view === 'problems'} className="seg-item" data-active={view === 'problems'} onClick={() => setView('problems')}>
+            <FolderKanban size={15} /> Problems
+          </button>
+          <button role="tab" aria-selected={view === 'history'} className="seg-item" data-active={view === 'history'} onClick={() => setView('history')}>
+            <History size={15} /> Verification history
+          </button>
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Filter size={14} style={{ color: 'var(--text-muted)' }} />
-            <select
-              className="form-select"
-              style={{ width: 'auto', fontSize: '13px', padding: '6px 10px' }}
-              value={selectedDifficulty}
-              onChange={(e) => setSelectedDifficulty(e.target.value)}
-            >
-              <option value="all">All Difficulties</option>
-              <option value="Div. 2 A (800-1100)">Div. 2 A</option>
-              <option value="Div. 2 B (1100-1400)">Div. 2 B</option>
-              <option value="Div. 2 C (1400-1600)">Div. 2 C</option>
-              <option value="Div. 2 D / Div. 1 B (1700-2000)">Div. 2 D / Div. 1 B</option>
-              <option value="Div. 1 C+ (2100+)">Div. 1 C+</option>
-            </select>
+        {view === 'problems' && (
+          <div className="search">
+            <Search size={15} />
+            <input type="search" placeholder="Search title, idea, algorithm…" value={query}
+              onChange={(e) => setQuery(e.target.value)} aria-label="Search problems" />
           </div>
-
-          <select
-            className="form-select"
-            style={{ width: 'auto', fontSize: '13px', padding: '6px 10px' }}
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-          >
-            <option value="all">All Statuses</option>
-            <option value="draft">Draft</option>
-            <option value="verified">Verified</option>
-            <option value="published">Published</option>
-          </select>
-        </div>
+        )}
       </div>
 
-      {/* Problems List or Empty State */}
-      {filteredProblems.length === 0 ? (
-        <div
-          className="card"
-          style={{
-            padding: '60px 24px',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '12px'
-          }}
-        >
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: 'var(--bg-surface-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-muted)'
-            }}
-          >
-            <FolderGit2 size={24} />
-          </div>
-          <div>
-            <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
-              {problems.length === 0 ? 'No problems found in workspace' : 'No matching problems'}
-            </h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px', maxWidth: '360px' }}>
-              {problems.length === 0
-                ? 'Create a new competitive programming problem or return to the dashboard to load the demonstration problem.'
-                : 'Try adjusting your search criteria or filters to locate your problem.'}
-            </p>
-          </div>
-          {problems.length === 0 && (
-            <button
-              onClick={onNavigateNewProblem}
-              className="btn btn-primary"
-              style={{ marginTop: '6px' }}
-            >
-              <Plus size={15} />
-              <span>Create Problem</span>
-            </button>
-          )}
-        </div>
+      {view === 'history' ? (
+        <Suspense fallback={<div role="status" className="muted">Loading…</div>}>
+          <VerificationHistoryPage problems={problems} onOpenProblem={onOpenProblem} embedded />
+        </Suspense>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {filteredProblems.map((problem) => (
-            <div
-              key={problem.id}
-              className="card"
-              style={{
-                padding: '16px 20px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '16px',
-                cursor: 'pointer',
-                transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
-              }}
-              onClick={() => onOpenProblem(problem.id)}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = 'var(--brand-primary)';
-                e.currentTarget.style.boxShadow = 'var(--shadow-md)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                e.currentTarget.style.boxShadow = 'var(--shadow-sm)';
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1, minWidth: '280px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {problem.title}
-                  </h3>
-                  <Badge difficulty={problem.difficulty} size="sm" />
-                  <Badge status={problem.status} size="sm" />
-                  {problem.polygon?.linked && (
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '11px',
-                        color: 'var(--info-text)',
-                        backgroundColor: 'var(--info-bg)',
-                        border: '1px solid var(--info-border)',
-                        padding: '1px 6px',
-                        borderRadius: 'var(--radius-full)'
-                      }}
-                    >
-                      <Globe2 size={11} />
-                      <span>Polygon ID: {problem.polygon.problemId}</span>
-                    </span>
-                  )}
-                </div>
-
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.4, maxWidth: '780px' }}>
-                  {problem.shortIdea}
-                </p>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  <span style={{ fontFamily: 'var(--font-mono)' }}>{problem.slug}</span>
-                  <span>•</span>
-                  <span>Algorithm: <strong>{problem.intendedAlgorithm}</strong></span>
-                  <span>•</span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Clock size={12} />
-                    <span>{problem.timeLimitMs}ms</span>
-                  </span>
-                  <span>•</span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Cpu size={12} />
-                    <span>{problem.memoryLimitMb}MB</span>
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenProblem(problem.id);
-                  }}
-                  className="btn btn-secondary"
-                  style={{ padding: '6px 14px' }}
-                >
-                  <span>Open Workspace</span>
-                  <ChevronRight size={14} />
+        <>
+          <div className="chips" role="radiogroup" aria-label="Filter by status">
+            {STATUS_FILTERS.map((f) => {
+              const n = problems.filter(f.match).length;
+              return (
+                <button key={f.id} role="radio" aria-checked={status === f.id} className="chip" data-active={status === f.id}
+                  onClick={() => setStatus(f.id)}>
+                  {f.label}<span className="chip-n">{n}</span>
                 </button>
-              </div>
+              );
+            })}
+          </div>
+
+          {visible.length === 0 ? (
+            <div className="card empty">
+              <Mascot size={112} className="pp-float" />
+              <h3>{problems.length === 0 ? 'No problems yet' : 'Nothing matches'}</h3>
+              <p>{problems.length === 0
+                ? 'Describe an idea in a sentence — PolyPilot drafts the statement, solutions, validator and generator for you to verify.'
+                : 'Try a different search or status filter.'}</p>
+              {problems.length === 0 && (
+                <button className="btn btn-primary btn-lg" onClick={onNavigateNewProblem}><Sparkles size={16} /> Create your first problem</button>
+              )}
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="problem-grid">
+              {visible.map((p) => (
+                <button key={p.id} className="problem-card card" onClick={() => onOpenProblem(p.id)}
+                  style={{ '--tone': toneFor(p.difficulty) } as React.CSSProperties}>
+                  <div className="problem-card-top">
+                    <Badge status={p.status} size="sm" />
+                    <span className="problem-open" aria-hidden="true"><ArrowUpRight size={16} /></span>
+                  </div>
+                  <h3>{p.title}</h3>
+                  <p className="problem-idea">{p.shortIdea || 'No description yet.'}</p>
+                  <div className="problem-tags">
+                    <span className="diff-tag">{p.difficulty.replace(/\s*\(.*\)/, '')}</span>
+                    {p.intendedAlgorithm && <span className="tag">{p.intendedAlgorithm}</span>}
+                    {p.polygon?.linked && <span className="tag tag-info"><Globe2 size={11} /> Polygon #{p.polygon.problemId}</span>}
+                  </div>
+                  <div className="problem-foot">
+                    <span className="mono">{p.slug}</span>
+                    <span><Clock size={12} /> {timeAgo(p.updatedAt)}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
 };
+
+const Stat: React.FC<{ icon: React.ReactNode; label: string; value: React.ReactNode; tone: string; hint?: string }> = ({ icon, label, value, tone, hint }) => (
+  <div className="stat card" style={{ '--tone': tone } as React.CSSProperties}>
+    <div className="stat-icon">{icon}</div>
+    <div>
+      <div className="stat-value">{value}</div>
+      <div className="stat-label">{label}</div>
+      {hint && <div className="stat-hint">{hint}</div>}
+    </div>
+  </div>
+);

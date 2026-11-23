@@ -7,10 +7,27 @@ and plain text / code for the later artefact steps.
 """
 
 
+DEFAULT_BRUTE_FORCE_MAX_N = 15
+
+
+def _author_sample_block(sample_input: str, sample_output: str) -> str:
+    if not (sample_input or "").strip():
+        return ""
+    out = (sample_output or "").strip()
+    return (
+        "\nAUTHOR'S SAMPLE (use it verbatim as the FIRST entry of \"samples\"; the input and output formats "
+        "must accept it exactly as written"
+        + (")" if out else "; compute its correct output yourself)")
+        + f":\n--- input ---\n{sample_input.strip()}\n"
+        + (f"--- output ---\n{out}\n" if out else "")
+    )
+
+
 def specification_prompt(idea: str, algorithm: str, constraints: str,
                           input_format: str, output_format: str,
                           difficulty: str, time_limit_s: float,
-                          memory_limit_mb: int) -> str:
+                          memory_limit_mb: int, sample_input: str = "",
+                          sample_output: str = "") -> str:
     return f"""You are an expert competitive-programming problem-setter working on Codeforces Polygon.
 
 A problem setter has provided the following raw idea:
@@ -23,7 +40,7 @@ OUTPUT FORMAT HINT: {output_format or "(to be determined)"}
 DIFFICULTY: {difficulty or "Div. 2 C"}
 TIME LIMIT: {time_limit_s} seconds
 MEMORY LIMIT: {memory_limit_mb} MB
-
+{_author_sample_block(sample_input, sample_output)}
 Your task: produce a **complete, rigorous problem specification** as a single JSON object with this exact schema:
 
 {{
@@ -121,7 +138,7 @@ Output ONLY the C++ code. No markdown fences, no explanation.
 """
 
 
-def brute_force_prompt(spec: dict) -> str:
+def brute_force_prompt(spec: dict, max_n: int = DEFAULT_BRUTE_FORCE_MAX_N) -> str:
     constraints = spec.get('constraints', {})
     return f"""You are writing a brute-force (slow but definitely correct) C++ solution for stress testing.
 
@@ -131,7 +148,7 @@ Constraints: n_max={constraints.get('n_max')}, {', '.join(constraints.get('other
 
 Write a simple brute-force C++17 solution that:
 - Is obviously correct (even if O(n^3) or worse)
-- Works for SMALL inputs only (n ≤ 15 is fine)
+- Works for SMALL inputs only — it must finish quickly for every input with n ≤ {max_n}
 - Uses `#include <bits/stdc++.h>` and `using namespace std;`
 - Has a comment block labeling it as BRUTE FORCE / SLOW SOLUTION
 - Handles the same input/output format as the reference solution
@@ -172,7 +189,7 @@ Output ONLY the C++ code. No markdown fences, no explanation.
 """
 
 
-def generator_prompt(spec: dict) -> str:
+def generator_prompt(spec: dict, small_max_n: int = DEFAULT_BRUTE_FORCE_MAX_N) -> str:
     constraints = spec.get('constraints', {})
     n_max = constraints.get('n_max', 200000)
     return f"""You are writing a testlib test generator for a competitive programming problem.
@@ -187,7 +204,7 @@ Write a C++ testlib generator that:
 - Uses `rnd.next(lo, hi)` for random values
 - Generates a valid input respecting ALL constraints
 - Prints the generated test to stdout (testlib generator convention)
-- Covers different modes: "small" (n≤10), "large" (n near {n_max}), "edge" (boundary cases)
+- Covers different modes: "small" (n≤{small_max_n}, so a brute-force solution can check it), "large" (n near {n_max}), "edge" (boundary cases)
 
 Output ONLY the C++ code. No markdown fences, no explanation.
 """

@@ -7,6 +7,8 @@ import { StatusBadge } from '../components/verification/shared';
 interface VerificationHistoryPageProps {
   problems: Problem[];
   onOpenProblem: (id: string) => void;
+  /** Rendered inside another page: hide the page title. */
+  embedded?: boolean;
 }
 
 interface HistoryRun {
@@ -26,7 +28,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 const TYPES = ['', 'validator', 'generate', 'reference', 'differential', 'stress', 'candidate', 'compile'];
 
-export const VerificationHistoryPage: React.FC<VerificationHistoryPageProps> = ({ onOpenProblem }) => {
+export const VerificationHistoryPage: React.FC<VerificationHistoryPageProps> = ({ onOpenProblem, embedded = false }) => {
   const [runs, setRuns] = useState<HistoryRun[] | null>(null);
   const [total, setTotal] = useState(0);
   const [type, setType] = useState('');
@@ -45,13 +47,13 @@ export const VerificationHistoryPage: React.FC<VerificationHistoryPageProps> = (
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-        <div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: embedded ? 'flex-end' : 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        {!embedded && <div>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>Verification history</h1>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
             Every sandboxed run across your problems — validator checks, test generation, reference, differential and stress testing.
           </p>
-        </div>
+        </div>}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <select className="form-select" style={{ width: 'auto' }} value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter by run type">
             {TYPES.map((t) => <option key={t} value={t}>{t ? TYPE_LABEL[t] : 'All run types'}</option>)}
