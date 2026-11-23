@@ -59,6 +59,11 @@ def _get_or_create_job(db: Session, problem_id: uuid.UUID) -> GenerationJob:
     return job
 
 
+def _clip(text: str, limit: int) -> str:
+    """Shorten to at most `limit` characters, ending with an ellipsis when cut."""
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
 def _upsert_artifact(db: Session, problem_id: uuid.UUID,
                      artifact_type: str, content: str) -> None:
     """Insert or replace a ProblemArtifact row."""
@@ -164,9 +169,14 @@ async def run_generation_pipeline(problem_id: uuid.UUID, job_id: uuid.UUID) -> N
                     spec = result  # dict
                     import json
                     _upsert_artifact(db, problem_id, "specification", json.dumps(result, indent=2))
-                    # Also update problem title/algorithm from spec
-                    problem.title = result.get("problem_name", problem.title)
-                    problem.algorithm = result.get("intended_algorithm", problem.algorithm)
+                    # Also update problem title/algorithm from spec. The AI often writes a sentence
+                    # for the algorithm; both columns are VARCHAR(255), so clip to fit.
+                    name = result.get("problem_name")
+                    if isinstance(name, str) and name.strip():
+                        problem.title = name.strip()[:255]
+                    algo = result.get("intended_algorithm")
+                    if isinstance(algo, str) and algo.strip():
+                        problem.algorithm = _clip(algo.strip(), 255)
                     db.commit()
                 else:
                     _upsert_artifact(db, problem_id, step_key, result)
@@ -178,6 +188,9 @@ async def run_generation_pipeline(problem_id: uuid.UUID, job_id: uuid.UUID) -> N
                 logger.info("Step %d/%d completed: %s", idx + 1, len(STEPS), step_name)
 
             except Exception as exc:
+                # A failed flush leaves the session unusable until rolled back; without this the
+                # failure below could not be recorded and the job would stay "running" forever.
+                db.rollback()
                 err_msg = getattr(exc, "message", None) or f"{type(exc).__name__}: {str(exc)[:300]}"
                 logger.exception("Step %d failed (%s): %s", idx + 1, step_name, err_msg)
                 steps_log[-1] = _step_log_entry(idx, step_key, step_name, "failed", err_msg,
