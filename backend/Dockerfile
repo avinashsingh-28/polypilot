@@ -18,15 +18,6 @@ COPY --chown=root:root alembic.ini ./
 COPY --chown=root:root alembic ./alembic
 COPY --chown=root:root app ./app
 
-FROM base AS api
-USER app
-EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"
-# --proxy-headers: client IPs come from the reverse proxy (needed for per-IP auth rate limits).
-# FORWARDED_ALLOW_IPS must be the proxy's address/network; never expose this port publicly.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\" --no-server-header"]
-
 FROM docker:27.3.1-cli AS dockercli
 
 FROM base AS worker
@@ -37,3 +28,16 @@ USER app
 ENV SANDBOX_DOCKER_MODE=native
 HEALTHCHECK --interval=60s --timeout=10s --retries=3 CMD ["docker", "version", "--format", "{{.Server.Version}}"]
 CMD ["python", "-m", "app.worker"]
+
+# The API is the last stage so a plain `docker build` (e.g. on Render) produces it.
+FROM base AS api
+USER app
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT', '8000'), timeout=4).status == 200 else 1)"
+# --proxy-headers: client IPs come from the reverse proxy (needed for per-IP auth rate limits).
+# FORWARDED_ALLOW_IPS must be the proxy's address/network; never expose this port publicly.
+# PORT: set by hosts such as Render (default 8000).
+# RUN_MIGRATIONS_ON_START=true: apply migrations before serving, for single-instance hosts without a
+# separate migration step (the compose stack uses its `migrate` service instead).
+CMD ["sh", "-c", "if [ \"$RUN_MIGRATIONS_ON_START\" = true ]; then alembic upgrade head || exit 1; fi; exec uvicorn app.main:app --host 0.0.0.0 --port \"${PORT:-8000}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\" --no-server-header"]

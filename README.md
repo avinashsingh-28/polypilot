@@ -91,5 +91,5 @@ Screenshots: not included yet (the UI has not been captured since the Phase 6 ch
 ## Deployment
 
 A single Docker VM running `docker-compose.prod.yml` (PostgreSQL, API, worker, nginx) behind TLS.
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Security model: [docs/SECURITY.md](docs/SECURITY.md).
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (own server, full features) or [docs/DEPLOY_FREE.md](docs/DEPLOY_FREE.md) (free: Vercel + Render + Neon, no verification worker). Security model: [docs/SECURITY.md](docs/SECURITY.md).
 Problem-setter guide: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).

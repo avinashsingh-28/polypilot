@@ -1,0 +1,53 @@
+# Render Blueprint: the PolyPilot API on Render's free plan.
+# Render dashboard → New → Blueprint → pick this repo. You'll be asked for every `sync: false` value.
+# The frontend is deployed separately on Vercel (frontend/vercel.json), which proxies /api here.
+# See docs/DEPLOY_FREE.md for the full walkthrough and the free-tier limitations.
+services:
+  - type: web
+    name: polypilot-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile   # last stage = API image (runs migrations + uvicorn on $PORT)
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: RUN_MIGRATIONS_ON_START
+        value: "true"
+      - key: DATABASE_URL            # Neon "direct" (non-pooled) connection string, ?sslmode=require
+        sync: false
+      - key: PUBLIC_APP_URL          # your Vercel URL, e.g. https://polypilot.vercel.app
+        sync: false
+      - key: CORS_ORIGINS            # JSON list, e.g. ["https://polypilot.vercel.app"]
+        sync: false
+      - key: AI_CREDENTIALS_KEY      # Fernet key (see docs/DEPLOY_FREE.md)
+        sync: false
+      - key: POLYGON_CREDENTIALS_KEY # Fernet key
+        sync: false
+      - key: AUTH_SECRET_KEY
+        generateValue: true
+      - key: METRICS_TOKEN
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: REGISTRATION_OPEN       # create accounts with the CLI; flip to true for public sign-up
+        value: "false"
+      - key: FORWARDED_ALLOW_IPS     # only Render's proxy can reach the container
+        value: "*"
+      - key: LOG_JSON
+        value: "true"
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
+      - key: AI_PROVIDER             # optional server-wide AI key; leave the key empty to make
+        value: gemini                # every user bring their own under Settings & API keys
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: AI_MAX_CALLS_PER_USER_PER_DAY
+        value: "50"
