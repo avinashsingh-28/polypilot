@@ -84,15 +84,26 @@ def _upsert_artifact(db: Session, problem_id: uuid.UUID,
 
 
 def _step_log_entry(step_index: int, step_key: str, step_name: str,
-                    status: str, error: Optional[str] = None) -> dict:
-    return {
+                    status: str, error: Optional[str] = None, *,
+                    started_at: Optional[datetime] = None, model: Optional[str] = None) -> dict:
+    """One step's progress record. `started_at`/`duration_ms` let the UI show live and final timings;
+    `model` names the AI provider and model doing the work."""
+    now = _now()
+    entry = {
         "step": step_index + 1,
         "key": step_key,
         "name": step_name,
         "status": status,
-        "timestamp": _now().isoformat(),
-        **({"error": error} if error else {}),
+        "timestamp": now.isoformat(),
+        "started_at": (started_at or now).isoformat(),
     }
+    if started_at and status in ("completed", "failed"):
+        entry["duration_ms"] = int((now - started_at).total_seconds() * 1000)
+    if model:
+        entry["model"] = model
+    if error:
+        entry["error"] = error
+    return entry
 
 
 async def run_generation_pipeline(problem_id: uuid.UUID, job_id: uuid.UUID) -> None:
@@ -134,11 +145,14 @@ async def run_generation_pipeline(problem_id: uuid.UUID, job_id: uuid.UUID) -> N
             run_editorial,
         ]
 
+        model_label = f"{getattr(ai, 'name', 'ai')} · {getattr(ai, 'model', '')}".strip(" ·")
         for idx, ((step_key, step_name), step_fn) in enumerate(zip(STEPS, step_fns)):
             # Update job: now running this step
             job.current_step = idx + 1
             job.current_step_name = step_name
-            steps_log.append(_step_log_entry(idx, step_key, step_name, "running"))
+            step_started = _now()
+            steps_log.append(_step_log_entry(idx, step_key, step_name, "running",
+                                             started_at=step_started, model=model_label))
             job.steps_log = list(steps_log)
             db.commit()
 
@@ -157,7 +171,8 @@ async def run_generation_pipeline(problem_id: uuid.UUID, job_id: uuid.UUID) -> N
                 else:
                     _upsert_artifact(db, problem_id, step_key, result)
 
-                steps_log[-1] = _step_log_entry(idx, step_key, step_name, "completed")
+                steps_log[-1] = _step_log_entry(idx, step_key, step_name, "completed",
+                                                started_at=step_started, model=model_label)
                 job.steps_log = list(steps_log)
                 db.commit()
                 logger.info("Step %d/%d completed: %s", idx + 1, len(STEPS), step_name)
@@ -165,7 +180,8 @@ async def run_generation_pipeline(problem_id: uuid.UUID, job_id: uuid.UUID) -> N
             except Exception as exc:
                 err_msg = getattr(exc, "message", None) or f"{type(exc).__name__}: {str(exc)[:300]}"
                 logger.exception("Step %d failed (%s): %s", idx + 1, step_name, err_msg)
-                steps_log[-1] = _step_log_entry(idx, step_key, step_name, "failed", err_msg)
+                steps_log[-1] = _step_log_entry(idx, step_key, step_name, "failed", err_msg,
+                                                started_at=step_started, model=model_label)
                 job.steps_log = list(steps_log)
                 job.status = "failed"
                 job.error_message = f"Step '{step_name}' failed: {err_msg}"

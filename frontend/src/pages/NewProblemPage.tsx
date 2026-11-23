@@ -272,12 +272,12 @@ export const NewProblemPage: React.FC<NewProblemPageProps> = ({
               <div className="form-group">
                 <label className="form-label" htmlFor="np-tl"><Clock size={12} /> Time limit (ms)</label>
                 <input id="np-tl" type="number" className="form-input" value={timeLimitMs}
-                  onChange={(e) => setTimeLimitMs(Number(e.target.value))} min={100} max={60000} step={250} />
+                  onChange={(e) => setTimeLimitMs(Number(e.target.value))} min={100} max={60000} />
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="np-ml"><Cpu size={12} /> Memory limit (MB)</label>
                 <input id="np-ml" type="number" className="form-input" value={memoryLimitMb}
-                  onChange={(e) => setMemoryLimitMb(Number(e.target.value))} min={16} max={4096} step={64} />
+                  onChange={(e) => setMemoryLimitMb(Number(e.target.value))} min={16} max={4096} />
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="np-si">Sample input</label>

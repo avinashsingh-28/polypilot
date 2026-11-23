@@ -7,6 +7,12 @@ export interface GenerationStepLog {
   name: string;
   status: 'running' | 'completed' | 'failed' | 'pending';
   timestamp: string;
+  /** When the step started (ISO). */
+  startedAt?: string;
+  /** Wall time of a finished step. */
+  durationMs?: number;
+  /** "provider · model" that ran the step. */
+  model?: string;
   error?: string;
 }
 
@@ -63,6 +69,9 @@ export function useGeneration(onCompleted?: (problemId: string) => void): UseGen
           name: s.name,
           status: s.status,
           timestamp: s.timestamp,
+          startedAt: s.started_at,
+          durationMs: s.duration_ms,
+          model: s.model,
           error: s.error,
         })),
         errorMessage: data.error_message,

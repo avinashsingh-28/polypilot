@@ -4,11 +4,11 @@ import {
   DEFAULT_PREFERENCES, PREFERENCE_LIMITS, Preferences, savePreferences, sanitizePreferences, usePreferences,
 } from '../hooks/usePreferences';
 
-const FIELDS: { key: keyof Preferences; label: string; hint: string; icon: React.ReactNode; step: number }[] = [
-  { key: 'timeLimitMs', label: 'Time limit (ms)', hint: 'Per test, for new problems', icon: <Clock size={12} />, step: 250 },
-  { key: 'memoryLimitMb', label: 'Memory limit (MB)', hint: 'For new problems', icon: <Cpu size={12} />, step: 64 },
-  { key: 'bruteForceMaxN', label: 'Brute-force max n', hint: 'Largest n the AI brute force and "small" tests must handle', icon: <Zap size={12} />, step: 1 },
-  { key: 'stressIterations', label: 'Stress / differential iterations', hint: 'Default iterations when you run comparisons', icon: <Zap size={12} />, step: 10 },
+const FIELDS: { key: keyof Preferences; label: string; hint: string; icon: React.ReactNode }[] = [
+  { key: 'timeLimitMs', label: 'Time limit (ms)', hint: 'Per test, for new problems', icon: <Clock size={12} /> },
+  { key: 'memoryLimitMb', label: 'Memory limit (MB)', hint: 'For new problems', icon: <Cpu size={12} /> },
+  { key: 'bruteForceMaxN', label: 'Brute-force max n', hint: 'Largest n the AI brute force and "small" tests must handle', icon: <Zap size={12} /> },
+  { key: 'stressIterations', label: 'Stress / differential iterations', hint: 'Default iterations when you run comparisons', icon: <Zap size={12} /> },
 ];
 
 export const SettingsPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
@@ -52,12 +52,12 @@ export const SettingsPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
         </div>
 
         <div className="form-grid-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
-          {FIELDS.map(({ key, label, hint, icon, step }) => {
+          {FIELDS.map(({ key, label, hint, icon }) => {
             const [lo, hi] = PREFERENCE_LIMITS[key];
             return (
               <div className="form-group" key={key}>
                 <label className="form-label" htmlFor={`pref-${key}`}>{icon} {label}</label>
-                <input id={`pref-${key}`} type="number" className="form-input" min={lo} max={hi} step={step} required
+                <input id={`pref-${key}`} type="number" className="form-input" min={lo} max={hi} step={1} required
                   value={draft[key]} onChange={(e) => { setDraft({ ...draft, [key]: e.target.value }); setNotice(null); }} />
                 <span className="form-hint">{hint} ({lo}–{hi})</span>
               </div>

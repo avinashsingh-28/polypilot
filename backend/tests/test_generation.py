@@ -85,3 +85,58 @@ def test_regenerate_step_invalid_step(client: TestClient, db_session, auth_user)
         )
         assert response.status_code == 422
 
+
+
+class _FakeAI:
+    name, model = "fake", "fake-model-1"
+
+    async def generate_json(self, prompt, *, temperature=0.2):
+        return {"problem_name": "Sum", "legend": "L", "formal_statement": "Add numbers.",
+                "input_format": "n then a", "output_format": "sum", "samples": [{"input": "1\n5", "output": "5"}]}
+
+    async def generate_text(self, prompt, *, temperature=0.4):
+        return "// generated"
+
+
+class _SameSession:
+    """Lets the pipeline's `with SessionLocal() as db` reuse the test's transactional session."""
+    def __init__(self, s):
+        self.s = s
+
+    def __call__(self):
+        return self
+
+    def __enter__(self):
+        return self.s
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_pipeline_records_timing_model_and_saves_each_step(client, db_session, auth_user, monkeypatch):
+    import asyncio
+    from app.models.artifact import ProblemArtifact
+    from app.models.generation import GenerationJob
+    from app.services.generation import pipeline
+
+    problem = Problem(owner_id=auth_user.id, title="T", slug=f"t-{uuid.uuid4().hex[:6]}", idea="add")
+    db_session.add(problem)
+    db_session.flush()
+    job = GenerationJob(problem_id=problem.id, status="running", total_steps=len(pipeline.STEPS),
+                        current_step=0, steps_log=[])
+    db_session.add(job)
+    db_session.commit()
+
+    monkeypatch.setattr(pipeline, "SessionLocal", _SameSession(db_session))
+    monkeypatch.setattr(pipeline, "resolve_provider", lambda db, owner, settings: (_FakeAI(), 0))
+    asyncio.run(pipeline.run_generation_pipeline(problem.id, job.id))
+
+    data = client.get(f"/api/v1/problems/{problem.id}/generation-status").json()
+    assert data["status"] == "completed"
+    log = data["steps_log"]
+    assert [s["key"] for s in log] == [k for k, _ in pipeline.STEPS]
+    for s in log:
+        assert s["status"] == "completed" and s["model"] == "fake · fake-model-1"
+        assert s["started_at"] and isinstance(s["duration_ms"], int) and s["duration_ms"] >= 0
+    saved = {a.artifact_type for a in db_session.query(ProblemArtifact).filter_by(problem_id=problem.id)}
+    assert saved == {k for k, _ in pipeline.STEPS}
