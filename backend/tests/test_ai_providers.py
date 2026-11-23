@@ -311,3 +311,15 @@ def test_openrouter_test_verifies_key_and_xai_400_is_auth():
     with pytest.raises(AIError) as e:
         asyncio.run(_compat("xai", xai).list_models())
     assert e.value.kind == "auth"
+
+
+def test_catalog_is_consistent():
+    from app.services.ai.catalog import PROVIDERS, valid_model
+    for p in PROVIDERS.values():
+        assert valid_model(p.default_model), p.id
+        assert p.default_model in p.suggested_models, f"{p.id}: default should be the first suggestion"
+        assert p.suggested_models[0] == p.default_model, p.id
+        assert len(set(p.suggested_models)) == len(p.suggested_models), f"{p.id}: duplicate suggestions"
+        assert all(valid_model(m) for m in p.suggested_models), p.id
+        if p.kind == "openai_compat":
+            assert p.base_url.startswith("https://"), p.id

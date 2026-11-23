@@ -94,3 +94,26 @@
   .aip-grid { grid-template-columns: 1fr; }
   .aip-current { flex-wrap: wrap; }
 }
+
+.aip-models { display: flex; flex-wrap: wrap; gap: 6px; }
+.aip-model-chip {
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.aip-model-chip:hover { border-color: var(--brand-border); color: var(--text-primary); }
+.aip-model-chip[data-active="true"] {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-subtle);
+  color: var(--brand-primary);
+  font-weight: 600;
+}

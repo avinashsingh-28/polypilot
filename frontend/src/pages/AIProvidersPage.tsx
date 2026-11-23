@@ -154,7 +154,17 @@ const ProviderCard: React.FC<CardProps> = ({ p, selected, canSave, open, onOpen,
           <input id={`model-${p.id}`} className="form-input" list={`models-${p.id}`} value={model} maxLength={120}
             onChange={(e) => setModel(e.target.value)} />
           <datalist id={`models-${p.id}`}>{modelOptions.map((m) => <option key={m} value={m} />)}</datalist>
-          <span className="form-hint">Pick a suggestion or type any model id your key can use. “Test” lists them.</span>
+          {p.suggested_models.length > 0 && (
+            <div className="aip-models" role="group" aria-label={`Suggested ${p.label} models`}>
+              {p.suggested_models.map((m) => (
+                <button key={m} type="button" className="aip-model-chip" data-active={model.trim() === m}
+                  aria-pressed={model.trim() === m} onClick={() => setModel(m)} title={m}>
+                  {m.replace(/^accounts\/fireworks\/models\//, '')}
+                </button>
+              ))}
+            </div>
+          )}
+          <span className="form-hint">Pick a model above or type any model id your key can use. “Test” lists every model your key can access.</span>
           <div className="aip-actions">
             <button className="btn btn-primary aip-sm" disabled={!canSave || !!busy || (!saved && key.trim().length < 8) || !model.trim()}
               onClick={save}><KeyRound size={14} /> {busy === 'save' ? 'Saving…' : saved ? 'Save changes' : 'Save key'}</button>

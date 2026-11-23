@@ -28,7 +28,7 @@ def _strip_fences(raw: str) -> str:
 class GeminiProvider(AIProvider):
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str = "gemini-3.5-flash", *, timeout_sec: float = 120.0,
+    def __init__(self, api_key: str, model: str = "gemini-3.8-flash", *, timeout_sec: float = 120.0,
                  max_retries: int = 2, max_output_tokens: int = 8192, max_prompt_chars: int = 60000):
         if not api_key:
             raise AIError("missing_key", "GEMINI_API_KEY is not configured")
