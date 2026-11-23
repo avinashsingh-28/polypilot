@@ -202,8 +202,10 @@ def test_store_credentials_encrypted_and_never_returned(client, db_session, monk
     monkeypatch.setattr(s, "POLYGON_API_KEY", "")
     monkeypatch.setattr(s, "POLYGON_API_SECRET", "")
     monkeypatch.setattr(s, "POLYGON_CREDENTIALS_KEY", "")
+    monkeypatch.setattr(s, "ENVIRONMENT", "production")
     body = {"api_key": KEY, "api_secret": SECRET}
-    assert client.put(f"{API}/polygon/credentials", json=body).status_code == 400   # no encryption key → refused
+    assert client.put(f"{API}/polygon/credentials", json=body).status_code == 400   # production, no key → refused
+    monkeypatch.setattr(s, "ENVIRONMENT", "development")
     monkeypatch.setattr(s, "POLYGON_CREDENTIALS_KEY", Fernet.generate_key().decode())
     r = client.put(f"{API}/polygon/credentials", json=body)
     assert r.status_code == 200 and SECRET not in r.text and KEY not in r.text
@@ -218,6 +220,24 @@ def test_store_credentials_encrypted_and_never_returned(client, db_session, monk
     assert t["ok"] is True and t["status"]["last_success_at"]
     assert SECRET not in json.dumps(t)
     assert client.delete(f"{API}/polygon/credentials").json()["configured"] is False
+
+
+def test_development_derives_key_when_none_configured(client, db_session, monkeypatch, auth_user):
+    s = get_settings()
+    monkeypatch.setattr(s, "POLYGON_API_KEY", "")
+    monkeypatch.setattr(s, "POLYGON_API_SECRET", "")
+    monkeypatch.setattr(s, "POLYGON_CREDENTIALS_KEY", "")
+    monkeypatch.setattr(s, "ENVIRONMENT", "development")
+    assert len(s.AUTH_SECRET_KEY) >= 16   # the test settings' secret (changing it would break CSRF)
+    assert client.get(f"{API}/polygon/status").json()["encryption_available"] is True
+    r = client.put(f"{API}/polygon/credentials", json={"api_key": KEY, "api_secret": SECRET})
+    assert r.status_code == 200 and SECRET not in r.text
+    row = db_session.query(PolygonAccount).filter_by(source="stored", user_id=auth_user.id).one()
+    assert SECRET not in row.api_secret_encrypted
+    assert cred.load_credentials(db_session, auth_user).api_secret == SECRET
+    # The fallback never applies in production.
+    monkeypatch.setattr(s, "ENVIRONMENT", "production")
+    assert client.get(f"{API}/polygon/status").json()["encryption_available"] is False
 
 
 # ── mapping ──────────────────────────────────────────────────────────────────

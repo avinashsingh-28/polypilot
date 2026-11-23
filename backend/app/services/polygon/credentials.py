@@ -3,9 +3,12 @@ Polygon credential storage.
 
 Precedence: POLYGON_API_KEY/POLYGON_API_SECRET environment variables, then credentials saved
 through the UI. Saved credentials are encrypted with Fernet (AES-128-CBC + HMAC-SHA256) using
-POLYGON_CREDENTIALS_KEY; without that key, saving is refused (never stored in plaintext).
+POLYGON_CREDENTIALS_KEY; in development only, a key derived from AUTH_SECRET_KEY is used when it is
+not set. Without either, saving is refused (never stored in plaintext).
 Secrets are never returned by any function used by API routes.
 """
+import base64
+import hashlib
 import uuid
 from datetime import datetime, timezone
 from typing import Callable, Optional
@@ -25,13 +28,25 @@ def _now():
 
 
 def _fernet() -> Optional[Fernet]:
-    key = get_settings().POLYGON_CREDENTIALS_KEY
-    if not key:
-        return None
+    s = get_settings()
+    key = s.POLYGON_CREDENTIALS_KEY
+    if key:
+        try:
+            return Fernet(key.encode())
+        except (ValueError, TypeError):
+            raise PolygonError("configuration", "POLYGON_CREDENTIALS_KEY is not a valid Fernet key")
+    if not s.is_production and len(s.AUTH_SECRET_KEY) >= 16:
+        # Development convenience (mirrors the AI-key store): a stable key derived from AUTH_SECRET_KEY.
+        derived = hashlib.sha256(f"polypilot-polygon-credentials:{s.AUTH_SECRET_KEY}".encode()).digest()
+        return Fernet(base64.urlsafe_b64encode(derived))
+    return None
+
+
+def encryption_available() -> bool:
     try:
-        return Fernet(key.encode())
-    except (ValueError, TypeError):
-        raise PolygonError("configuration", "POLYGON_CREDENTIALS_KEY is not a valid Fernet key")
+        return _fernet() is not None
+    except PolygonError:
+        return False
 
 
 def _hint(api_key: str) -> str:
@@ -67,7 +82,8 @@ def load_credentials(db: Session, user: User) -> Optional[Credentials]:
         return None
     f = _fernet()
     if f is None:
-        raise PolygonError("configuration", "Stored Polygon credentials exist but POLYGON_CREDENTIALS_KEY is not set")
+        raise PolygonError("configuration", "Stored Polygon credentials exist but no encryption key is available "
+                                            "(set POLYGON_CREDENTIALS_KEY)")
     try:
         return Credentials(f.decrypt(row.api_key_encrypted.encode()).decode(),
                            f.decrypt(row.api_secret_encrypted.encode()).decode(), "stored")
@@ -109,7 +125,7 @@ def connection_status(db: Session, user: User) -> dict:
         "source": source,
         "key_hint": _hint(s.POLYGON_API_KEY) if env else (stored.key_hint if has_stored else None),
         "env_overrides_stored": env and has_stored,
-        "encryption_available": bool(s.POLYGON_CREDENTIALS_KEY),
+        "encryption_available": encryption_available(),
         "base_url": s.POLYGON_API_BASE_URL,
         "last_test_at": row.last_test_at if row else None,
         "last_test_ok": row.last_test_ok if row else None,
